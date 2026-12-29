@@ -1,4 +1,6 @@
 # Haiwo ERP
+[从原电脑迁入店铺与业务数据](migration/README.md)
+
 
 [首次创建海沃 ERP Codespace](https://codespaces.new/Wobbe613/HaiWO-ERP?ref=main) · [打开已有 Codespace](https://github.com/codespaces)
 

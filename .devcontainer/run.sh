@@ -3,6 +3,17 @@ set -eu
 state=$1
 : "${CODESPACE_NAME:?Missing Codespace name}"
 export PORT=3100 ERP_DATA_DIR="$state/data" HAIWO_KEY_FILE="$state/shop.key"
+# Only switch at cold start under the exclusive supervisor lock.
+if [[ -d "$state/pending" ]]; then
+  [[ -s "$HAIWO_KEY_FILE" && -s "$state/pending/erp.db" && -s "$state/pending/local-inventory.db" ]] || exit 1
+  if [[ -d "$ERP_DATA_DIR" ]]; then
+    previous=$(mktemp -d "$state/before-import.XXXXXX")
+    cp "$HAIWO_KEY_FILE" "$previous/shop.key"
+    mv "$ERP_DATA_DIR" "$previous/data"
+    echo "原数据备份：$previous"
+  fi
+  mv "$state/pending" "$ERP_DATA_DIR"
+fi
 mkdir -p "$ERP_DATA_DIR"
 if [[ ! -e $HAIWO_KEY_FILE ]]; then
   [[ -z $(ls -A "$ERP_DATA_DIR") ]] || { echo 'Restore missing shop.key'; exit 1; }
