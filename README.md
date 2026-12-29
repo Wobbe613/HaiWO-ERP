@@ -2,14 +2,7 @@
 [从原电脑迁入店铺与业务数据](migration/README.md)
 
 
-[首次创建海沃 ERP Codespace](https://codespaces.new/Wobbe613/HaiWO-ERP?ref=main) · [打开已有 Codespace](https://github.com/codespaces)
-
-**日常使用请打开同一个 Codespace**，等待自动构建，在「端口 / Ports」中打开 3100 的地球图标。始终保持 Private，仅供本人登录 GitHub 后使用。不要公开端口。打开后可以收藏 ERP 地址。停止后需先回 GitHub 启动原实例。
-
-- 空间运行时每轮等待 30 秒检查一次 GitHub main。新代码在独立目录构建，成功后重启，页面需手动刷新。请先保存编辑，切换会中断请求。构建失败继续运行旧版。代码来自远端，未推送的工作区修改不会生效。只合并可信代码。
-- 初次使用请在店铺管理重新绑定。Windows 加密凭证无法直接使用。原电脑的库存、采购、历史记录不会自动导入。请保留原备份，避免两端同时执行同步或写入。
-- 数据在 /workspaces/.haiwo-erp/data，密钥为同目录 shop.key，启动日志为 service.log，active 记录运行版本。停止 ERP 写入后将数据和密钥一起做加密异地备份，勿提交仓库。删除或过期回收 Codespace 会丢失这些文件。休眠期间不会同步订单，计算和存储受 GitHub 额度及计费规则限制。
-
+[首次创建海沃 ERP Codespace](https://codespaces.new/Wobbe613/HaiWO-ERP?ref=main) 
 
 本地运行的店铺运营 ERP：实时观察 Wildberries / Ozon 的订单、销量、库存和接口健康，并在本地维护商品主数据、价格草稿、补货建议、采购台账、销售分析和估算利润。
 
