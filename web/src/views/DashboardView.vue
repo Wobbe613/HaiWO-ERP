@@ -1,7 +1,8 @@
 <script setup>
+import BoardToolbar from '../components/BoardToolbar.vue';
 import {loaded,inventory,warnings,totalAvailable} from '../inventory.js';
 import { moscowToday, moscowTime } from '../utils/moscow.js';
-import { workspace, workspaceLabel, workspacePath } from '../workspace.js';
+import { workspace, workspaceLabel, workspacePath, boardDays } from '../workspace.js';
 import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue';
 import { ElMessage } from 'element-plus';
 import * as echarts from 'echarts/core';
@@ -21,9 +22,9 @@ const loading = ref(false);
 const error = ref('');
 const platform = ref(workspace.value);
 const metric = ref('orderedUnits');
-const period = ref('14');
+const period = ref(String(boardDays.value));
 const chartElement = ref(null);
-const dateRange = ref(presetDates(14));
+const dateRange = ref(presetDates(boardDays.value));
 let validDateRange = [...dateRange.value];
 let chart, resizeObserver, pollTimer, debounceTimer, controller;
 let disposed = false;
@@ -33,6 +34,7 @@ function presetDates(days) {
   return [new Date(Date.parse(end) - (days - 1) * 86400000).toISOString().slice(0, 10), end];
 }
 function setPeriod(value) {
+  boardDays.value = Number(value);
   period.value = value;
   dateRange.value = presetDates(Number(value));
   validDateRange = [...dateRange.value];
@@ -214,15 +216,10 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="page dashboard-page">
-    <section class="dashboard-filters panel" aria-label="经营看板筛选">
-      <strong>{{ workspaceLabel }} · 独立经营看板</strong>
-      <div class="date-controls">
-        <div class="period-options" role="group" aria-label="快捷日期"><button v-for="days in [7, 14, 28, 30]" :key="days" :class="{ selected: period === String(days) }" :aria-pressed="period === String(days)" @click="setPeriod(String(days))">{{ days === 28 ? '近 4 周' : `近 ${days} 天` }}</button></div>
+    <BoardToolbar :days="Number(period)" :busy="loading" :disabled="!dash || !!error"
+      @period="setPeriod(String($event))" @refresh="load" @download="exportCsv">
         <el-date-picker v-model="dateRange" type="daterange" value-format="YYYY-MM-DD" format="YYYY/MM/DD" range-separator="—" start-placeholder="开始日期" end-placeholder="结束日期" :clearable="false" :disabled-date="disabledDate" @change="changeDates" aria-label="经营日期范围" />
-        <el-button type="primary" :loading="loading" @click="load"><AppIcon name="sync" :size="14" />刷新看板</el-button>
-        <el-button :disabled="!dash || loading || !!error" @click="exportCsv"><AppIcon name="download" :size="14" />导出</el-button>
-      </div>
-    </section>
+    </BoardToolbar>
 
     <div v-if="error" class="data-notice is-error" role="alert"><AppIcon name="warning" :size="16" /><span>读取失败：{{ error }}{{ dash ? '。以下保留上次成功读取的数据。' : '' }}</span><button @click="load">重试<AppIcon name="arrow" :size="14" /></button></div>
     <div v-else-if="failedJobs.length || missingCredentials" class="data-notice is-warning" role="status"><AppIcon name="info" :size="16" /><span><strong>{{ failedNames || missingCredentials }}{{ failedJobs.length ? ' 同步异常' : ' 尚未配置凭证' }}</strong>，当前展示已缓存记录；数值为 0 不代表平台没有订单。</span><router-link :to="workspacePath('/sync')">查看原因<AppIcon name="arrow" :size="14" /></router-link></div>
@@ -277,20 +274,7 @@ onBeforeUnmount(() => {
 .warehouse-values { display:flex;gap:24px;margin:14px 0 10px; }
 .warehouse-values small {display:block;font-size:10px;color:#9d8cb0;margin-bottom:4px;}
 .warehouse-values strong {display:block;font-size:25px;line-height:1.2;color:#30213f;}
-.dashboard-filters { display:flex; align-items:center; flex-wrap:wrap; gap:16px; justify-content:space-between; padding:14px 16px; margin-bottom:14px; }
-.platform-tabs { display:flex; align-items:center; gap:4px; }
-.platform-tabs button { border:0; background:transparent; color:#8f849f; border-radius:7px; padding:9px 13px; font-size:11px; white-space:nowrap; }
-.platform-tabs button.selected { background:#f3eafd; color:#8b3df0; font-weight:600; }
-.platform-tabs button:hover { color:#8b3df0; }
-.date-controls { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
-.date-controls .el-button { margin-left:0; }
-.date-controls .el-button svg { margin-right:6px; }
-.date-controls :deep(.el-date-editor--daterange) { width:246px; flex-grow:0; }
-.date-controls :deep(.el-range-input) { font-size:11px; }
-.date-controls :deep(.el-range-separator) { color:#b7afc3; padding:0; }
-.period-options { display:flex; flex-wrap:wrap; gap:2px; }
-.period-options button { border:0; background:transparent; color:#a095ad; font-size:10px; padding:7px 8px; border-radius:5px; white-space:nowrap; }
-.period-options button.selected { color:#8b3df0; background:#f6effe; }
+
 .data-notice { display:flex; align-items:center; gap:9px; color:#9b8aaa; background:#f2eff9; border:1px solid #eae4f4; border-radius:8px; padding:10px 14px; font-size:10px; line-height:1.7; margin-bottom:22px; }
 .data-notice > span { flex:1; }
 .data-notice strong { font-weight:600; }
@@ -360,6 +344,6 @@ onBeforeUnmount(() => {
 .stock-shortcut { display:flex; align-items:center; gap:9px; padding:13px 14px; background:#faf7fe; border:1px solid #eee6f7; border-radius:8px; color:#a083ba; font-size:11px; }
 .stock-shortcut span { flex:1; }
 @media (max-width:1750px) { .metric-grid { grid-template-columns:repeat(4,minmax(0,1fr)); } .metric-grid .stat-card { min-height:121px; } .trend-chart { height:275px; } }
-@media (max-width:1150px) { .metric-grid { grid-template-columns:repeat(3,minmax(0,1fr)); } .dashboard-filters { gap:12px; } .date-controls { flex:1; justify-content:flex-end; } .overview-bottom { grid-template-columns:1fr; } }
-@media (max-width:760px) { .date-controls { justify-content:flex-start; } .dashboard-filters { padding:11px; } .metric-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; } .metric-grid .stat-card { padding:13px; } .metric-grid .value { font-size:23px; } .metric-grid .label { font-size:9px; } .metric-icon { width:22px; height:22px; } .section-caption { flex-wrap:wrap; } .data-notice { align-items:flex-start; flex-wrap:wrap; padding:10px; } .data-notice > span { min-width:140px; } .data-notice a { margin-left:25px; } .chart-switch button { padding:6px 8px; font-size:9px; } .trend-panel { padding:17px 14px 0; } .trend-chart { height:240px; } .chart-footer > span { display:none; } .chart-footer { justify-content:flex-end; } .source-panel { padding:17px; } }
+@media (max-width:1150px) { .metric-grid { grid-template-columns:repeat(3,minmax(0,1fr)); } .overview-bottom { grid-template-columns:1fr; } }
+@media (max-width:760px) { .metric-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; } .metric-grid .stat-card { padding:13px; } .metric-grid .value { font-size:23px; } .metric-grid .label { font-size:9px; } .metric-icon { width:22px; height:22px; } .section-caption { flex-wrap:wrap; } .data-notice { align-items:flex-start; flex-wrap:wrap; padding:10px; } .data-notice > span { min-width:140px; } .data-notice a { margin-left:25px; } .chart-switch button { padding:6px 8px; font-size:9px; } .trend-panel { padding:17px 14px 0; } .trend-chart { height:240px; } .chart-footer > span { display:none; } .chart-footer { justify-content:flex-end; } .source-panel { padding:17px; } }
 </style>

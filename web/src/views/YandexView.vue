@@ -1,4 +1,7 @@
 <script setup>
+import {boardDays} from '../workspace.js';
+import BoardToolbar from '../components/BoardToolbar.vue';
+import AppIcon from '../components/AppIcon.vue';
 import {computed,ref,watch,shallowRef,onBeforeUnmount} from 'vue';
 import {useRoute,useRouter} from 'vue-router';
 import {platformShops,ymScope,central,loadShops,shopLoadError} from '../shops.js';
@@ -15,7 +18,7 @@ const all=computed(()=>ymScope.value==='all');
 const stores=computed(()=>platformShops.value.filter(s=>all.value||s.id===ymScope.value));
 const analysis=computed(()=>mode.value==='analysis');
 const complete=ref(analysis.value);
-const range=ref(analysis.value?7:30),now=ref(Date.now()),page=ref(1),query=ref(''),status=ref(''),model=ref(''),linkFilter=ref(''),exact=ref('');
+const range=ref(analysis.value?7:mode.value==='home'?boardDays.value:30),now=ref(Date.now()),page=ref(1),query=ref(''),status=ref(''),model=ref(''),linkFilter=ref(''),exact=ref('');
 const selected=ref(null),item=ref(null),detail=ref(null),busy=ref(false),syncing=ref(false),loading=ref(true);
 const labels={PROCESSING:'备货中',DELIVERY:'运输中',PICKUP:'待提货',DELIVERED:'已送达',CANCELLED:'已取消',UNPAID:'待付款',PLACING:'下单中',PUBLISHED:'已发布',NOT_PUBLISHED:'未发布',NO_STOCKS:'平台无库存',READY_FOR_PUBLICATION:'待发布',DISABLED_BY_PARTNER:'卖家已停用',REJECTED:'审核未通过',CHECKING:'审核中',DISABLED_BY_MARKET:'平台已停用'};
 const label=v=>labels[v]||v||'—';
@@ -37,10 +40,15 @@ async function read(force=false){
 }
 watch(()=>platformShops.value.map(s=>s.id+s.orderStatus?.lastSuccessAt).join('|'),()=>read(),{immediate:true});
 onBeforeUnmount(()=>generation++);
+async function refreshBoard(){
+ syncing.value=true;
+ try{await loadShops();await read(true);await refreshInventory()}
+ catch(e){ElMessage.error(e.message)}finally{syncing.value=false}
+}
 async function sync(){
  syncing.value=true;
  try{
-  if(!all.value&&!remote)await central('yandex/'+stores.value[0].id+'/sync',{method:'POST',body:'{}'});
+  if(!all.value&&!remote&&stores.value.length)await central('yandex/'+stores.value[0].id+'/sync',{method:'POST',body:'{}'});
   await loadShops();await read(true);await refreshInventory()
  }catch(e){ElMessage.error(e.message)}finally{syncing.value=false}
 }
@@ -81,7 +89,7 @@ const waiting=computed(()=>pending.value.filter(p=>stores.value.some(s=>s.id===p
 function reset(){query.value=status.value=model.value=linkFilter.value=exact.value='';page.value=1}
 watch(mode,(m,last)=>{
  if(m==='analysis'){range.value=7;complete.value=true}
- else if(m!=='orders'||last!=='analysis'){complete.value=false;range.value=30}
+ else if(m!=='orders'||last!=='analysis'){complete.value=false;range.value=m==='home'?boardDays.value:30}
 },{flush:'sync'});
 watch([ymScope,mode],()=>{reset();detail.value=selected.value=item.value=null},{flush:'sync'});
 watch([query,status,model,range,linkFilter,exact],()=>page.value=1);
@@ -102,29 +110,46 @@ async function link(){
  }catch(e){ElMessage.error(e.message);await refreshInventory();selected.value=null}
  finally{busy.value=false}
 }
+function downloadDaily(){
+ const rows=[['日期（莫斯科）','下单总数','非取消件数','非取消付款额','缺金额或币种','备货中','已送达','取消单','取消率'],
+   ...trend.value.map(r=>[r.date,r.total,r.units,r.amount,r.missing,r.processing,r.delivered,r.cancelled,r.rate])];
+ saveCsv(rows);
+}
 function download(){
  const rows=products.value?[['店铺','SKU','商品','状态','平台标价','非取消件数','本地SKU','共享可用'],...list.value.map(r=>[r.shop,r.sku,r.name,label(r.status),r.price,r.units,r.local?.sku,r.local?.available])]:
  [['店铺','订单号','下单时间','状态','模式','仓库编号','商品及数量','付款额（含取消）','币种'],...list.value.map(o=>[o.shop,o.order_id,o.created_at,label(o.status),o.model,o.warehouse_code,o.items.map(i=>i.sku+' × '+i.quantity).join(' / '),o.payment,o.currency])];
+ saveCsv(rows);
+}
+function saveCsv(rows){
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv(rows)],{type:'text/csv;charset=utf-8'}));a.download='Yandex-'+mode.value+'-'+dates.value[0]+'_'+dates.value.at(-1)+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000)
 }
 </script>
 <template>
 <div class="page ym" v-loading="loading">
-<el-alert v-if="shopLoadError" title="店铺列表读取失败，请刷新" type="error" :closable="false"/>
+<BoardToolbar v-if="mode==='home'" :days="range" :busy="syncing||loading" :disabled="!stores.length||!!issues.length"
+ @period="range=$event;if($event)boardDays=$event;complete=false;now=Date.now()" @refresh="refreshBoard" @download="downloadDaily"/>
+<el-alert v-if="shopLoadError"  title="店铺列表读取失败，请刷新" type="error" :closable="false"/>
 <section v-if="!platformShops.length" class="panel"><h3>接入 Yandex Market</h3><p>请在主机绑定或恢复店铺，使用 Campaign ID 和 API-Key。</p><el-button type="primary" @click="router.push('/yandex/shops')">{{remote?'店铺管理':'绑定店铺'}}</el-button></section>
 <YmTools v-else-if="!['home','orders','analysis','products'].includes(mode)" :key="mode+ymScope" :mode="mode" :stores="stores" :orders="historyRows" :offers="offers" :issues="issues" @choose="choose"/>
 <template v-else>
 <div class="bar">
- <el-radio-group v-model="range" @change="complete=analysis&&[1,7,14].includes(range)"><el-radio-button v-for="n in [1,7,14,30]" :key="n" :value="n">{{n===1?(analysis||complete?'昨天':'今天'):(analysis&&n<30||complete&&range===n?'前 ':'近 ')+n+' 天'}}</el-radio-button><el-radio-button :value="0">全部已同步</el-radio-button></el-radio-group>
+ <el-radio-group v-if="mode!=='home'" v-model="range"  @change="complete=analysis&&[1,7,14].includes(range)"><el-radio-button v-for="n in [1,7,14,30]" :key="n" :value="n">{{n===1?(analysis||complete?'昨天':'今天'):(analysis&&n<30||complete&&range===n?'前 ':'近 ')+n+' 天'}}</el-radio-button><el-radio-button :value="0">全部已同步</el-radio-button></el-radio-group>
  <el-button v-if="complete&&!analysis" link type="primary" @click="complete=false">改为含今天</el-button>
  <span :title="range===0?'仅含平台当前返回的订单，首日可能不完整':complete?'截至昨日':'含今天'">{{dates[0]}} 至 {{dates.at(-1)}} · 莫斯科时间</span><i/>
  <span v-if="all">{{stores.length}} 家启用 · 每 2 分钟同步</span><span v-else>{{stores[0]?.clientId}} · {{stamp(stores[0]?.orderStatus?.lastSuccessAt)}}</span>
  <el-button v-if="!all" @click="ymScope='all'">查看全部店铺</el-button>
- <el-button :loading="syncing" @click="sync">{{all||remote?'刷新数据':'立即同步'}}</el-button>
+ <el-button v-if="mode!=='home'||(!all&&!remote)" :loading="syncing" @click="sync">{{all||remote?'刷新数据':'立即同步'}}</el-button>
  <el-button type="primary" @click="router.push('/yandex/stocks')">发货仓审核{{waiting?' · '+waiting:''}}</el-button>
 </div>
 <el-alert v-if="issues.length" :title="issues.join('；')+'。当前汇总可能含旧数据或不完整。'" type="warning" :closable="false"/>
-<div class="stats"><div v-for="[title,value] in cards" :key="title">{{title}}<strong>{{value}}</strong></div></div>
+<section v-if="mode==='home'" class="ym-metrics" aria-label="经营核心指标">
+ <article v-for="([title,value],i) in cards" :key="title" class="stat-card">
+  <div class="label">{{title}}<AppIcon :name="['orders','wallet','box','warehouse','truck','chart'][i]" :size="16"/></div>
+  <div class="value">{{value}}</div>
+  <div class="sub">{{['含取消订单','原币 · 未扣退货和费用','按商品数量统计','等待发货','已完成配送','占全部下单数'][i]}}</div>
+ </article>
+</section>
+<div v-else class="stats"><div v-for="[title,value] in cards" :key="title">{{title}}<strong>{{value}}</strong></div></div>
 <p><span v-if="range===0">仅含当前同步窗口内的订单，首日可能不完整。</span>{{products?'商品为当前目录和订单中的 SKU，销量按所选时段统计。共享可用量按实物 SKU 查看，请勿跨店累加。':'按下单时间统计，付款额和件数排除取消单。付款额按原币展示，未扣退货及费用，不代表结算收入。'}}{{!products&&report.missing?'缺金额或币种 '+report.missing+' 单，未计入付款额。':''}}</p>
 <YmAnalysis v-if="analysis" :rows="orders" :history="historyRows" :dates="dates" :compare="complete" :scope="ymScope" @drill="drill"/>
 <template v-else-if="mode==='home'">
@@ -209,6 +234,15 @@ function download(){
 </div>
 </template>
 <style scoped>
+.ym-metrics{display:grid;gap:14px;grid-template-columns:repeat(6,minmax(0,1fr))}
+.ym-metrics .stat-card{min-width:0;padding:17px}
+.ym-metrics .label{display:flex;justify-content:space-between;align-items:center;font-size:11px}
+.ym-metrics svg{color:#8944d9}
+.ym-metrics .value{font-size:24px;overflow-wrap:anywhere;white-space:normal}
+.ym-metrics .sub{font-size:11px;white-space:normal}
+@media(max-width:1450px){.ym-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:760px){.ym-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
 .ym{color:var(--ink);font-size:13px}.bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;color:var(--secondary);margin-bottom:16px}.bar i{flex:1}.bar h3{margin:0}.bar :deep(.el-button+.el-button){margin-left:0}
 .stats,.grid{display:grid;gap:14px;grid-template-columns:1fr 1.55fr repeat(4,1fr)}.stats>div{padding:18px;background:white;border:1px solid var(--line);border-radius:12px;color:var(--secondary)}.stats strong{display:block;font-size:clamp(17px,1.3vw,25px);margin-top:10px;color:var(--ink);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}.stats>div:nth-child(2) strong{color:#753bdb}.stats>div:nth-child(4) strong,.warn{color:#b45309}.ok{color:#008469}
 .grid{grid-template-columns:minmax(0,1.75fr) minmax(310px,1fr)}

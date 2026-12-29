@@ -3,13 +3,27 @@ import {remote,notice,refreshKey,updateView} from './team.js';
 import { ymScope, activeId, currentShop, platformShops, selectShop, loadShops,shops,shopLoadError } from './shops.js';
 import { warnings as allWarnings, pending, refreshInventory, inventoryError } from './inventory.js';
 import { computed, ref, watch, onMounted, onBeforeUnmount } from 'vue';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { useWsStore } from './stores/ws.js';
 import AppIcon from './components/AppIcon.vue';
 import { workspace, workspaceLabel, workspacePath } from './workspace.js';
 const warnings=computed(()=>allWarnings.value.filter(r=>r.onHand||r.reserved));
 const pagePath = computed(() => '/' + route.path.split('/').slice(2).join('/'));
-const otherPath = key => workspace.value==="yandex" && pagePath.value==="/analysis" ? "/"+key+"/analytics/sales" : '/' + key + (pagePath.value === '/' ? '' : pagePath.value);
+const router = useRouter();
+const platforms = [
+  {id:'wb', name:'WB', mark:'WB'},
+  {id:'ozon', name:'Ozon', mark:'OZ'},
+  {id:'yandex', name:'Yandex', mark:'YM'}
+];
+function otherPath(key) {
+  const page = pagePath.value;
+  const mapped = key==='yandex' && page==='/analytics/sales' ? '/analysis'
+    : key!=='yandex' && page==='/analysis' ? '/analytics/sales' : page;
+  const root = '/'+key;
+  if (mapped==='/') return root;
+  const target=router.resolve(root+mapped);
+  return target.matched.length && !target.matched.at(-1).redirect ? target.path : root;
+}
 const route = useRoute();
 const ws = useWsStore();
 const globalPage = computed(()=>['/shops','/stocks'].includes(pagePath.value));
@@ -65,7 +79,14 @@ watch(() => [pagePath.value, workspace.value], () => { document.title = `${works
         <div class="brand-mark">H<i></i></div>
         <div class="brand-copy"><strong>Haiwo <em>ERP</em></strong><small>跨境店铺经营工作台</small></div>
       </router-link>
-      <div class="workspace-switch" aria-label="平台工作区"><router-link :to="otherPath('wb')" :class="{active: workspace === 'wb'}">WB 工作区</router-link><router-link :to="otherPath('ozon')" :class="{active: workspace === 'ozon'}">Ozon 工作区</router-link><router-link to="/yandex" :class="{active:workspace==='yandex'}">Yandex Market</router-link></div><nav class="side-nav">
+      <nav class="workspace-switch" aria-label="平台工作区">
+        <router-link v-for="p in platforms" :key="p.id" :to="otherPath(p.id)"
+          :title="p.name+' 工作区'" :aria-label="p.name+' 工作区'"
+          :class="[p.id,{active:workspace===p.id}]">
+          <b>{{p.mark}}</b><span>{{p.name}} 工作区</span>
+        </router-link>
+      </nav>
+      <nav class="side-nav">
         <section v-for="group in groups" :key="group.label" class="nav-group">
           <div class="nav-label">{{ group.label }}</div>
           <router-link v-for="item in group.items.filter(item => !item.platform || item.platform === workspace)" :key="item.path" :to="workspacePath(item.path)" class="nav-item"
