@@ -46,14 +46,8 @@ if errorlevel 1 (
   echo [2/3] 前端依赖已就绪
 )
 
-if not exist web\dist\index.html (
-  echo [3/3] 构建前端页面...
-  pushd web
-  "%NODE_EXE%" node_modules\vite\bin\vite.js build || (popd & goto :err)
-  popd
-) else (
-  echo [3/3] 前端已构建
-)
+echo [3/3] 检查看板版本...
+"%NODE_EXE%" web\build-if-changed.mjs || goto :err
 
 echo.
 "%NODE_EXE%" server\start-local.mjs

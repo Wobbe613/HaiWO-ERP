@@ -38,13 +38,29 @@ onBeforeUnmount(()=>clearInterval(timer));
 const collapsed = ref(false);
 try { collapsed.value = localStorage.getItem('erp:sidebar-collapsed') === 'true'; } catch { /* Optional preference. */ }
 watch(collapsed, value => { try { localStorage.setItem('erp:sidebar-collapsed', String(value)); } catch { /* Optional preference. */ } });
-const groups = computed(() => workspace.value==='yandex'?[{label:'工作台',items:[{path:'/',label:'经营看板',icon:'grid'}]},
- {label:'商品与订单',items:[{path:'/products',label:'商品中心',icon:'box'},{path:'/orders',label:'订单管理',icon:'orders'},{path:'/promotions',label:'促销活动',icon:'tag'}]},
- {label:'库存与采购',items:[{path:'/snapshots',label:'平台仓库存',icon:'sync'},{path:'/stocks',label:'FBS 自管仓',icon:'warehouse'},{path:'/replenishment',label:'补货建议',icon:'truck'},{path:'/purchase-orders',label:'采购管理',icon:'clipboard'}]},
- {label:'财务与分析',items:[{path:'/analysis',label:'销售分析',icon:'chart'},{path:'/analytics/profit',label:'财务分析',icon:'wallet'},{path:'/finance',label:'财务明细',icon:'wallet'},{path:'/reconciliation',label:'数据对账与汇率',icon:'exchange'}]},
- {label:'系统管理',items:[{path:'/sync',label:'数据同步',icon:'sync'},{path:'/shops',label:'店铺管理',icon:'grid'},{path:'/settings',label:'系统设置',icon:'settings'}]}]:[
+const enabledCounts = computed(() => Object.fromEntries(platforms.map(({id}) =>
+  [id, shops.value.filter(shop => shop.enabled && shop.platform === id).length]
+)));
+const yandexDescriptions = {
+  '/': '按莫斯科下单日期查看订单量、非取消付款额、备货进度与取消率。',
+  '/products': '按店铺查看商品状态、标价与非取消销量，核对平台 SKU 和实物库存的关联。',
+  '/orders': '按店铺、订单状态与履约方式筛选，查看商品明细和原币付款额。',
+  '/promotions': '查看账户活动并按商品标价试算折扣，不会向平台提交价格。',
+  '/snapshots': '按店铺与仓库核对可售、良品和冻结数量。多店共用的库存请勿重复相加。',
+  '/replenishment': '根据 Yandex 非取消销量、共享可用库存与在途采购量估算补货需求。',
+  '/purchase-orders': '跟进各 Yandex 店铺共用的采购台账。到货后请在自管仓登记实收数量。',
+  '/analysis': '对比订单趋势、非取消销量与商品表现，按店铺或 SKU 查看明细。',
+  '/analytics/profit': '按原币核对付款、退款、补贴与佣金。收支小计尚未扣除采购成本。',
+  '/finance': '按下单日查看每笔订单的资金变动、转账日期和费用类型。',
+  '/reconciliation': '按店铺和订单号核对付款差额、退款和缺失记录，查看人民币参考金额。',
+  '/sync': '检查各店订单、商品、库存和财务数据的更新时间与同步异常。',
+  '/settings': '维护 Yandex 各店共用的采购周期、安全天数和参考汇率。'
+};
+const groups = computed(() => {
+ const ym = workspace.value === 'yandex';
+ const sections = [
   { label: '工作台', items: [
-    { path: '/', label: '经营看板', icon: 'grid', desc: '订单、销售与库存，一处掌握经营动态' },
+    { path: '/', label: '经营看板', icon: 'grid', desc: workspace.value==='wb' ? '查看 WB 下单件数、成交销售额与 FBW 库存，跟进 FBS 低库存预警。' : '查看 Ozon 订单与成交趋势，核对 FBS 自管仓预警。FBO 库存仅供历史参考。' },
   ] },
   { label: '商品与订单', items: [
     { path: '/products', label: '商品中心', icon: 'box', desc: '统一管理平台商品与 SKU 主数据' },
@@ -52,14 +68,14 @@ const groups = computed(() => workspace.value==='yandex'?[{label:'工作台',ite
     { path: '/promotions', label: '促销活动', icon: 'tag', desc: '同步当前平台后台价格，对照活动价格门槛与参与状态' },
   ] },
   { label: '库存与采购', items: [
-    { path: '/snapshots', label: workspace.value==='wb'?'FBW 平台仓':'FBO 历史库存', icon:'sync', desc:workspace.value==='wb'?'自动同步本店 WB 平台仓库存，单独核对可售量和低库存商品':'仅供查看原有 Ozon 平台仓记录' },
+    { path: '/snapshots', label: '平台仓库存', icon:'sync', desc:workspace.value==='wb'?'自动同步本店 WB 平台仓库存，单独核对可售量和低库存商品':'仅供查看原有 Ozon 平台仓记录' },
     { path: '/stocks', label: 'FBS 自管仓', icon: 'warehouse', desc: '各店共用海外仓，实物数量按仓录入。可用数量 = 实物数量 − 订单占用' },
     { path: '/replenishment', label: '补货建议', icon: 'truck', desc: workspace.value==='wb'?'依据本店 FBW 订单和平台可售库存估算，不含 FBS 自管仓':'依据单店 FBO 订单和历史平台库存估算，不含 FBS 自管仓' },
     { path: '/purchase-orders', label: '采购管理', icon: 'clipboard', desc: '按 SKU 记录采购、金额、发货进度与物流包装信息' },
   ] },
   { label: '财务与分析', items: [
     { path: '/analytics/sales', label: '销售分析', icon: 'chart', desc: '查看销售漏斗、商品转化表现与前后周期对比' },
-    { path: '/analytics/profit', label: workspace.value === 'wb' ? '财务分析' : '利润核算', icon: 'wallet', desc: workspace.value === 'wb' ? '按月核对财务账单、成本与净利润' : '结合成本与费用查看估算利润' },
+    { path: '/analytics/profit', label: '财务分析', icon: 'wallet', desc: workspace.value === 'wb' ? '按月核对财务账单、成本与净利润' : '结合成本与费用查看估算利润' },
     { path: '/finance', label: '财务明细', icon: 'wallet', desc: '查看本店的财务明细与来源说明' },
     { path: '/reconciliation', label: '数据对账与汇率', icon: 'exchange', desc: '核对数据覆盖、原币金额与参考汇率' },
   ] },
@@ -68,7 +84,16 @@ const groups = computed(() => workspace.value==='yandex'?[{label:'工作台',ite
     { path: '/shops', label:'店铺管理', icon:'grid', desc:'绑定 WB、Ozon 和 Yandex 店铺，查看各店订单同步状态' },
     { path: '/settings', label: '系统设置', icon: 'settings', desc: '管理运营参数与平台接入能力' },
   ] },
-]);
+ ];
+ return sections.map(group => ({
+   ...group,
+   items: group.items.map(item => ({
+     ...item,
+     path: ym && item.path === '/analytics/sales' ? '/analysis' : item.path,
+     desc: (ym && yandexDescriptions[item.path]) || item.desc
+   }))
+ }));
+});
 const current = computed(() => groups.value.flatMap(group => group.items).find(item => item.path === pagePath.value));
 watch(() => [pagePath.value, workspace.value], () => { document.title = `${workspaceLabel.value} · ${current.value?.label || '经营工作台'} · Haiwo ERP`; }, { immediate: true });
 </script>
@@ -81,16 +106,17 @@ watch(() => [pagePath.value, workspace.value], () => { document.title = `${works
       </router-link>
       <nav class="workspace-switch" aria-label="平台工作区">
         <router-link v-for="p in platforms" :key="p.id" :to="otherPath(p.id)"
-          :title="p.name+' 工作区'" :aria-label="p.name+' 工作区'"
+          :title="p.name+' 工作区 · '+(shops.length && !shopLoadError ? enabledCounts[p.id]+' 家店铺已启用':'查看平台业务')" :aria-label="p.name+' 工作区'"
           :class="[p.id,{active:workspace===p.id}]">
-          <b>{{p.mark}}</b><span>{{p.name}} 工作区</span>
+          <b aria-hidden="true">{{p.mark}}</b><span>{{p.name}} 工作区</span>
+          <span class="store-count" title="已启用店铺数" v-if="shops.length && !shopLoadError">{{enabledCounts[p.id]}} 家</span>
         </router-link>
       </nav>
       <nav class="side-nav">
         <section v-for="group in groups" :key="group.label" class="nav-group">
           <div class="nav-label">{{ group.label }}</div>
           <router-link v-for="item in group.items.filter(item => !item.platform || item.platform === workspace)" :key="item.path" :to="workspacePath(item.path)" class="nav-item"
-            :class="{ 'is-active': pagePath === item.path }" :aria-current="pagePath === item.path ? 'page' : undefined" :title="item.label">
+            :class="{ 'is-active': pagePath === item.path }" :aria-current="pagePath === item.path ? 'page' : undefined" :title="item.label+' · '+item.desc">
             <AppIcon :name="item.icon" /><span>{{ item.label }}<b v-if="item.path==='/stocks' && warnings.length" class="stock-count" title="有实物或占用的分仓预警">{{warnings.length}}</b></span><AppIcon v-if="pagePath === item.path" name="chevron" class="nav-chevron" :size="14" />
           </router-link>
         </section>
@@ -109,7 +135,7 @@ watch(() => [pagePath.value, workspace.value], () => { document.title = `${works
 <router-link class="shop-manage" :to="workspacePath('/shops')">店铺管理</router-link></div>
       </header>
       <main class="app-main" id="main-content"><el-alert v-if="notice" :closable="false" type="warning"><span>{{notice}}</span><el-button link type="primary" @click="updateView">立即刷新</el-button></el-alert>
-        <div class="page-heading"><div><div class="eyebrow">{{ pagePath === '/' ? '经营概览 / OVERVIEW' : 'Haiwo 工作空间' }}</div><h1>{{ globalPage ? (pagePath==='/stocks'?'多店共享':'全部店铺') : shopTitle }} · {{ current?.label || route.meta.title }}</h1><p>{{ current?.desc }}</p></div><router-link v-if="workspace!=='yandex' && pagePath !== '/sync' && !globalPage" :to="workspacePath('/sync')" class="heading-link"><AppIcon name="sync" :size="15" />同步管理<AppIcon name="chevron" :size="13" /></router-link></div>
+        <div class="page-heading"><div><div class="eyebrow">{{ pagePath === '/' ? '经营概览 / OVERVIEW' : 'Haiwo 工作空间' }}</div><h1>{{ globalPage ? (pagePath==='/stocks'?'多店共享':'全部店铺') : shopTitle }} · {{ current?.label || route.meta.title }}</h1><p>{{ current?.desc }}</p></div><router-link v-if="pagePath !== '/sync' && !globalPage" :to="workspacePath('/sync')" class="heading-link"><AppIcon name="sync" :size="15" />同步管理<AppIcon name="chevron" :size="13" /></router-link></div>
         <el-alert v-if="workspace==='ozon' && ['/products','/replenishment'].includes(pagePath)" title="Ozon 平台仓为历史快照。FBS 可用量以自管仓为准。" type="warning" :closable="false" style="margin-bottom:14px"/>
         <router-view v-if="globalPage || currentShop?.enabled || workspace==='yandex'" :key="globalPage ? pagePath : activeId+refreshKey" />
         <section v-else-if="shops.length || shopLoadError" class="panel">
