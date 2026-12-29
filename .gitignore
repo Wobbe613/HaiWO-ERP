@@ -34,3 +34,7 @@ office.json
 /.haiwo/
 
 *.haiwo
+
+HaiWO-view*.json
+.wrangler/
+.dev.vars*

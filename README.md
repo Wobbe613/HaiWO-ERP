@@ -1,4 +1,6 @@
 # Haiwo ERP
+[在线共享查询版 · 首次部署说明](online/README.md)
+
 
 ## VS Code 启动（已有 Windows 数据）
 

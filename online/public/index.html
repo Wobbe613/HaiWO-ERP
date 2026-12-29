@@ -1,0 +1,7 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>海沃 ERP · 共享查询</title><link rel="stylesheet" href="/style.css">
+<header><strong>海沃 ERP</strong>　共享查询<form action="/logout" method="post"><button>退出登录</button></form></header>
+<main><nav></nav><section><h1>业务数据</h1><p id="date">正在验证账号…</p>
+<div id="scroll"><table><thead></thead><tbody></tbody></table></div>
+<footer><button id="prev" disabled>上一页</button> <span id="page"></span> <button id="next" disabled>下一页</button></footer></section>
+<details hidden><summary>管理员 · 发布数据快照</summary><p>选择导出的 HaiWO-view.json。请核对记录数再发布，所有成员会看到新快照，财务仅限管理员。</p><input type="file" accept=".json"><button id="send">核对并发布</button><p id="message" role="status"></p></details></main>
+<script type="module" src="/app.js"></script></html>
