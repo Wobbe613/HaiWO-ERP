@@ -108,3 +108,5 @@ cd web && npm run dev    # http://127.0.0.1:5173
 ## 从 Git 仓库首次部署
 
 将 `server/.env.example` 复制为 `server/.env`，仅在本机填写凭证。依赖和前端构建文件由启动脚本准备。仓库不含原业务数据库、证书或历史备份。请单独安全备份原环境，勿覆盖原工作目录。
+
+[办公室共享与访问码管理](docs/office/README.md)

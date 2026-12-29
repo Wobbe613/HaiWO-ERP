@@ -17,3 +17,16 @@ backups/
 *.zip
 同事连接/
 server/archive_NUL.txt
+
+# Local office settings and business exports
+access.txt
+office.json
+*.csv
+*.xls
+*.xlsx
+*.xlsm
+*.tsv
+*.sql
+*.bak
+*.7z
+*.rar
