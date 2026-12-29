@@ -19,6 +19,7 @@ function prepare() {
   const id = run(mirror,'git',['rev-parse','FETCH_HEAD'],{encoding:'utf8',stdio:'pipe'}).trim()
   const target = join(cache,id)
   if (exists(join(target,'.ready'))) return target
+  console.log('正在安装依赖并构建新版',id.slice(0,8))
   const stage = fs.mkdtempSync(join(cache,'build-'))
   try {
     run(mirror,'git',['read-tree',id])
@@ -58,6 +59,15 @@ function select(old) {
 }
 
 async function launch() {
+  require('node:sqlite')
+  if (process.argv.includes('--vscode')) {
+    const data = join(home,'server','data')
+    if (!['erp.db','local-inventory.db'].every(file=>exists(join(data,file)) && fs.statSync(join(data,file)).size>0)) {
+      throw Error('没有找到完整的原数据库。请在 VS Code 打开原来含 start.bat 和 server/data 的文件夹，避免初始化空库。')
+    }
+    process.env.ERP_DATA_DIR = data
+  }
+  console.log('正在检查 GitHub main，首次请按提示登录。')
   const old = previous()
   const next = select(old)
   process.env.HAIWO_ENV_FILE = join(home,'server','.env')
@@ -99,7 +109,36 @@ async function launch() {
   ps("Start-Process '"+url+"'")
 }
 
-if (require.main===module) {
+async function codespace() {
+  const name = process.env.CODESPACE_NAME
+  const domain = process.env.GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN || 'app.github.dev'
+  if (!name) throw Error('缺少 Codespace 名称')
+  const ready = async () => {
+    try {
+      const r = await fetch('http://127.0.0.1:3100/api/health',{signal:AbortSignal.timeout(1500)})
+      return r.ok && (await r.json()).ok === true
+    } catch { return false }
+  }
+  if (!await ready()) {
+    console.log('等待云端 ERP 启动…')
+    run(home,'bash',['.devcontainer/start.sh'])
+    const limit = Date.now()+300000
+    while (!await ready()) {
+      if (Date.now() > limit) throw Error('请检查 /workspaces/.haiwo-erp/service.log')
+      await new Promise(resolve=>setTimeout(resolve,2000))
+    }
+  }
+  const url = 'https://'+name+'-3100.'+domain
+  console.log('云端 ERP 已就绪，仅使用该 Codespace 的数据。按 Ctrl 点击打开',url)
+  try { run(home,'code',['--openExternal',url],{timeout:10000}) } catch {}
+}
+
+if (require.main===module && process.env.CODESPACES==='true') {
+  codespace().catch(e=>{ console.error(e.message); process.exitCode=1 })
+} else if (require.main===module && process.platform!=='win32') {
+  console.error('请使用 Windows 本机 VS Code 或 GitHub Codespaces。')
+  process.exitCode=1
+} else if (require.main===module) {
   fs.mkdirSync(cache,{recursive:true})
   const lock = new (require('node:net').Server)()
   lock.on('error',()=>{ console.error('更新器已运行或端口 43109 被占用'); process.exitCode=1 })
