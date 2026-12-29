@@ -16,7 +16,7 @@ export const useWsStore = defineStore('ws', () => {
   function wsUrl() {
     // dev 模式走 3100；生产同源
     if (location.port === '5173') return 'ws://127.0.0.1:3100';
-    return (remote?'wss://':'ws://')+location.host;
+    return (location.protocol==='https:'?'wss://':'ws://')+location.host;
   }
 
   function connect() {

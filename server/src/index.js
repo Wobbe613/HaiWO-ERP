@@ -1,3 +1,4 @@
+import {cloudRequest} from './codespace.js';
 import {workerData,parentPort} from 'node:worker_threads';
 import {mountThumbnails} from './thumbnail-cache.js';
 import {mountMultiShop} from './multishop.js';
@@ -30,8 +31,8 @@ app.use('/api',(req,res,next)=>{
     if(!['GET','HEAD'].includes(req.method)&&/^\/(purchase-ledger|prices|purchase-orders|settings|wb\/products|ozon\/products)(\/|$)/.test(req.path)){
       res.once('finish',()=>{if(res.statusCode<300)broadcast({type:'office-edit',shopId:req.get('X-ERP-Shop')||req.query.platform,client:req.get('X-Haiwo-Client')})});
     }
-    if (!['127.0.0.1:'+config.port,'localhost:'+config.port].includes(host) ||
-      (origin && origin!=='http://'+host && !['http://127.0.0.1:5173','http://localhost:5173'].includes(origin)))
+    if (!cloudRequest(host,origin,config.port) && (!['127.0.0.1:'+config.port,'localhost:'+config.port].includes(host) ||
+      (origin && origin!=='http://'+host && !['http://127.0.0.1:5173','http://localhost:5173'].includes(origin))))
       return res.status(403).json({error:'只接受本机工作台请求'});
     if (!['HEAD','GET'].includes(req.method) && !req.is('application/json') && Number(req.get('content-length') || 0)>0)
       return res.status(415).json({error:'请使用 JSON 请求'});
@@ -52,7 +53,7 @@ if (!parentPort && fs.existsSync(distDir)) {
 }
 
 const server = http.createServer(app);
-if (!parentPort) attachWs(server);
+if (!parentPort) attachWs(server,process.env.CODESPACES==='true' ? ({origin,req})=>cloudRequest(req.headers.host,origin,config.port) : undefined);
 
 // Only seller orders affect the local inventory ledger. FBW is polled separately per WB shop.
 const accounts = credsStatus();

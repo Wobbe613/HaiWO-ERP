@@ -1,0 +1,8 @@
+{
+  "name": "HaiWO ERP",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:1-24-bookworm",
+  "forwardPorts": [3100],
+  "portsAttributes": {"3100":{"label":"HaiWO ERP","onAutoForward":"openBrowser"}},
+  "otherPortsAttributes": {"onAutoForward":"ignore"},
+  "postStartCommand": "bash .devcontainer/start.sh"
+}

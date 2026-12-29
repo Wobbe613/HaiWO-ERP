@@ -1,5 +1,5 @@
 import {ref} from 'vue';
-export const remote=location.protocol==='https:';
+export const remote=location.protocol==='https:' && !location.hostname.endsWith('.app.github.dev');
 export const client=crypto.randomUUID();
 export const refreshKey=ref(0), notice=ref('');
 let version,changed=false;

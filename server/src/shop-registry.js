@@ -1,3 +1,4 @@
+import * as cloud from './codespace.js';
 import { spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import path from 'node:path';
@@ -37,8 +38,8 @@ function dpapi(operation, input) {
   return result.stdout;
 }
 
-export const protect = secret => dpapi('Protect', Buffer.from(secret).toString('base64'));
-export const unprotect = blob => Buffer.from(dpapi('Unprotect', blob), 'base64').toString('utf8');
+export const protect = process.env.CODESPACES === 'true' ? cloud.seal : secret => dpapi('Protect', Buffer.from(secret).toString('base64'));
+export const unprotect = process.env.CODESPACES === 'true' ? cloud.open : blob => Buffer.from(dpapi('Unprotect', blob), 'base64').toString('utf8');
 function crypt(fn, value) {
   try {
     const result = fn(value);
