@@ -1,4 +1,4 @@
-import {client,notifyEdit,remote} from '../team.js';
+import {client,notifyEdit} from '../team.js';
 import {activeId,loadShops} from '../shops.js';
 import {refreshInventory} from '../inventory.js';
 import { defineStore } from 'pinia';

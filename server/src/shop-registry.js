@@ -46,7 +46,7 @@ function crypt(fn, value) {
     if (typeof result !== 'string' || !result) throw new Error();
     return result;
   } catch {
-    throw new ShopError(500, '无法加解密店铺密钥，请使用绑定时的 Windows 用户运行 ERP');
+    throw new ShopError(500, process.env.CODESPACES === 'true' ? '请检查当前 Codespace 的 shop.key，Windows 店铺需要重新绑定' : '无法加解密店铺密钥，请使用绑定时的 Windows 用户运行 ERP');
   }
 }
 

@@ -218,8 +218,8 @@ async function toggle(shop) {
             <el-form-item :label="form.platform === 'wb' ? 'WB Token' : platformName(form.platform)+' API Key'">
               <el-input v-model="form.secret" type="password" show-password clearable autocomplete="new-password" placeholder="粘贴该店铺的 API 密钥" />
             </el-form-item>
-            <p v-if="form.platform==='yandex'" class="hint">请使用有店铺、订单、商品读取权限的 API-Key。系统会核对店铺编号并自动识别 Business ID，密钥由主机 Windows 用户加密保存。</p>
-            <p v-else class="hint">WB 需要统计和分析读取权限，Ozon 需要 FBS、FBO 订单读取权限。搜索商品还需商品读取权限。密钥使用本机 Windows 账户加密保存。</p>
+            <p v-if="form.platform==='yandex'" class="hint">请使用有店铺、订单、商品读取权限的 API-Key。系统会核对店铺编号并自动识别 Business ID，密钥在 ERP 运行环境中加密保存。</p>
+            <p v-else class="hint">WB 需要统计和分析读取权限，Ozon 需要 FBS、FBO 订单读取权限。搜索商品还需商品读取权限。密钥在 ERP 运行环境中加密保存。</p>
             <p v-if="editing" class="hint">更换店铺请另行绑定，以免混入原店铺的历史数据。</p>
           </template>
         </template>

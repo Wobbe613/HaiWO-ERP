@@ -1,3 +1,5 @@
+import {randomBytes} from 'node:crypto';
+import {writeFileSync} from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -19,10 +21,15 @@ async function unusedPort() {
 }
 
 test('offline ERP isolates shop workers and reconciles shared local inventory after restart', {
-  skip: process.platform !== 'win32' || process.env.TEST_WINDOWS_DPAPI !== '1',
+  skip: process.platform === 'win32' && process.env.TEST_WINDOWS_DPAPI !== '1',
   timeout: 60000,
 }, async t => {
   const dir = mkdtempSync(path.join(tmpdir(), 'haiwo-http-test-'));
+  const key = path.join(dir, 'shop.key');
+  writeFileSync(key, randomBytes(32));
+  const cloud = process.platform === 'win32' ? {} : {
+    CODESPACES: 'true', CODESPACE_NAME: 'test-box', HAIWO_KEY_FILE: key,
+  };
   const secrets = ['synthetic-wb-token-alpha', 'synthetic-wb-token-beta'];
   let child, url, output = '';
   function noCredentials(value) {
@@ -64,7 +71,7 @@ test('offline ERP isolates shop workers and reconciles shared local inventory af
     url = 'http://127.0.0.1:' + port + '/api';
     child = spawn(process.execPath, ['src/index.js'], {
       cwd: new URL('../', import.meta.url), windowsHide: true,
-      env: { ...process.env, PORT: String(port), ERP_DATA_DIR: dir, ERP_OFFLINE: '1',
+      env: { ...process.env, ...cloud, PORT: String(port), ERP_DATA_DIR: dir, ERP_OFFLINE: '1',
         WB_TOKEN: '', OZON_CLIENT_ID: '', OZON_API_KEY: '' },
       stdio: ['ignore', 'pipe', 'pipe'],
     });
