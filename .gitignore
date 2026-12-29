@@ -30,3 +30,5 @@ office.json
 *.bak
 *.7z
 *.rar
+
+/.haiwo/

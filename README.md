@@ -110,3 +110,11 @@ cd web && npm run dev    # http://127.0.0.1:5173
 将 `server/.env.example` 复制为 `server/.env`，仅在本机填写凭证。依赖和前端构建文件由启动脚本准备。仓库不含原业务数据库、证书或历史备份。请单独安全备份原环境，勿覆盖原工作目录。
 
 [办公室共享与访问码管理](docs/office/README.md)
+
+## Windows 桌面一键更新
+
+在原电脑用原 Windows 账号操作。先备份原 ERP，安装 Git for Windows 和 Node.js 24 LTS（含 npm）。把 HaiWO.cmd、update.cjs 放到原 start.bat 旁，保存工作并让同事退出，双击 HaiWO.cmd，首次按 Git 提示登录有仓库读取权限的 GitHub 账号。以后双击桌面 HaiWO ERP。首次切换如提示端口占用，请重启电脑后直接运行新入口。
+
+启动器从 Wobbe613/HaiWO-ERP 的 main 获取代码并在 .haiwo 下独立构建，仅信任审核过的 main 提交。无更新时复用构建。下载或构建失败时尝试启动上次成功的版本（首次回退需原安装已可用）。切换时会停止匹配的旧 Node 进程，中断进行中的请求。请勿同时使用 start.bat 或编辑业务数据。
+
+继续使用原 server/.env 和 server/data。切换前如已有数据会复制到 backups/时间戳，包含敏感信息，请限制本机访问并另做加密异地备份。备份和旧版本会占用磁盘，需定期清理，保留 .haiwo/active 指向的版本。启动失败请查看 server/data/service-error.log，确认数据库兼容性后再恢复，程序不会自动覆盖数据库。桌面启动器文件本身需要手动升级。

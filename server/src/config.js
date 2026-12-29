@@ -7,7 +7,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 // 轻量 .env 解析（避免额外依赖）
 function loadEnvFile() {
-  const envPath = path.join(__dirname, '..', '.env');
+  const envPath = process.env.HAIWO_ENV_FILE || path.join(__dirname, '..', '.env');
   if (!fs.existsSync(envPath)) return {};
   const out = {};
   for (const line of fs.readFileSync(envPath, 'utf8').split(/\r?\n/)) {
