@@ -1,4 +1,5 @@
 <script setup>
+import {useRoute} from 'vue-router';
 import {ref,computed,watch,onMounted} from 'vue';
 import {ElMessage} from 'element-plus';
 import {shops,central,loadShops} from '../shops.js';
@@ -6,7 +7,8 @@ import {inventory,inventoryError,ordersMin,isLow,binRows,warehouses,refreshInven
 import {workspacePath} from '../workspace.js';
 import WarehousePanel from '../components/WarehousePanel.vue';
 import StockControl from '../components/StockControl.vue';
-const panel=ref(null), overview=ref(true);
+const lowOnly=useRoute().query.filter==='low';
+const panel=ref(null), overview=ref(!lowOnly);
 function linkOrder({item,shopId,sku}) {
   open(item?'edit':'create',item);
   form.value.links.push({shopId,sku});
@@ -14,7 +16,7 @@ function linkOrder({item,shopId,sku}) {
 import SkuLinks from '../components/SkuLinks.vue';
 import AppIcon from '../components/AppIcon.vue';
 
-const query=ref(''), filter=ref('all'), shopFilter=ref(''), page=ref(1);
+const query=ref(''), filter=ref(lowOnly?'low':'all'), shopFilter=ref(''), page=ref(1);
 const busy=ref(false), error=ref(''), mode=ref(''), target=ref(null), form=ref({}), history=ref([]);
 const warehouse=ref(null),showEmpty=ref(false);
 const visibleWarehouses=computed(()=>warehouses.value.filter(w=>showEmpty.value||inventory.value.some(i=>i.bins.some(b=>b.warehouseId===w.id&&(b.onHand||b.reserved)))));

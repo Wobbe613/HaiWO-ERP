@@ -1,4 +1,5 @@
 <script setup>
+import BoardActions from './components/BoardActions.vue';
 import {remote,notice,refreshKey,updateView} from './team.js';
 import { ymScope, activeId, currentShop, platformShops, selectShop, loadShops,shops,shopLoadError } from './shops.js';
 import { warnings as allWarnings, pending, refreshInventory, inventoryError } from './inventory.js';
@@ -129,13 +130,14 @@ watch(() => [pagePath.value, workspace.value], () => { document.title = `${works
     <div class="app-content">
       <header class="app-header">
         <div class="breadcrumb"><span>{{ globalPage?'全部店铺':workspaceLabel }}</span><AppIcon name="chevron" :size="13" /><strong>{{ current?.label || route.meta.title }}</strong></div>
-        <div class="header-meta"><form v-if="remote" method="post" action="/office/logout"><button style="color:var(--accent);border:0;background:none;cursor:pointer">退出共享</button></form><span class="connection-state" :class="{ offline: !ws.connected }"><i></i>{{ ws.connected ? '本地服务已连接' : '正在重新连接' }}</span><span class="header-divider"></span><router-link v-if="warnings.length || pending.length || inventoryError" class="stock-link" title="预警数不含零实物且无占用的记录" :to="workspacePath('/stocks')">{{inventoryError ? "库存待刷新" : pending.length ? "FBS 待办 "+pending.length : "FBS 预警 "+warnings.length}}</router-link>
+        <div class="header-meta"><form v-if="remote" method="post" action="/office/logout"><button style="color:var(--accent);border:0;background:none;cursor:pointer">退出共享</button></form><span class="connection-state" :class="{ offline: !ws.connected }"><i></i>{{ ws.connected ? '本地服务已连接' : '正在重新连接' }}</span><span class="header-divider"></span><router-link v-if="warnings.length || pending.length || inventoryError" class="stock-link" title="预警数不含零实物且无占用的记录" :to="workspacePath('/stocks')">{{inventoryError ? "库存待刷新" : pending.length ? "全店待办 "+pending.length : "全店预警 "+warnings.length}}</router-link>
 <el-select v-if="!globalPage&&workspace==='yandex'" v-model="ymScope" class="shop-select" style="width:200px" filterable><el-option value="all" :label="'全部店铺 · '+platformShops.length"/><el-option v-for="s in platformShops" :key="s.id" :label="s.name" :value="s.id"/></el-select>
 <el-select v-else-if="!globalPage" class="shop-select" style="width:180px" filterable :model-value="currentShop?.id" placeholder="选择店铺" @change="switchShop"><el-option v-for="s in platformShops" :key="s.id" :label="s.name" :value="s.id"/></el-select>
 <router-link class="shop-manage" :to="workspacePath('/shops')">店铺管理</router-link></div>
       </header>
       <main class="app-main" id="main-content"><el-alert v-if="notice" :closable="false" type="warning"><span>{{notice}}</span><el-button link type="primary" @click="updateView">立即刷新</el-button></el-alert>
         <div class="page-heading"><div><div class="eyebrow">{{ pagePath === '/' ? '经营概览 / OVERVIEW' : 'Haiwo 工作空间' }}</div><h1>{{ globalPage ? (pagePath==='/stocks'?'多店共享':'全部店铺') : shopTitle }} · {{ current?.label || route.meta.title }}</h1><p>{{ current?.desc }}</p></div><router-link v-if="pagePath !== '/sync' && !globalPage" :to="workspacePath('/sync')" class="heading-link"><AppIcon name="sync" :size="15" />同步管理<AppIcon name="chevron" :size="13" /></router-link></div>
+        <BoardActions v-if="pagePath === '/'" />
         <el-alert v-if="workspace==='ozon' && ['/products','/replenishment'].includes(pagePath)" title="Ozon 平台仓为历史快照。FBS 可用量以自管仓为准。" type="warning" :closable="false" style="margin-bottom:14px"/>
         <router-view v-if="globalPage || currentShop?.enabled || workspace==='yandex'" :key="globalPage ? pagePath : activeId+refreshKey" />
         <section v-else-if="shops.length || shopLoadError" class="panel">
