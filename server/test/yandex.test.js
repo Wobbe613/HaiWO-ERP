@@ -1,0 +1,45 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {createInventory} from '../src/domain/local-inventory.js';
+import {pages,yandex} from '../src/yandex.js';
+const respond=data=>Promise.resolve({ok:true,json:async()=>data});
+test('Yandex campaign scope, encrypted key storage, seller SKU, review, cancellation and pause',async t=>{
+ const db=new DatabaseSync(':memory:');t.after(()=>db.close());
+ const inv=createInventory(db);
+ let status='PROCESSING',failed=false;
+ const fetcher=(url,opts)=>{
+   assert.equal(opts.headers['Api-Key'],'dummy');
+   if(url.pathname==='/v2/campaigns')return respond({campaigns:[{id:42,business:{id:123}}]});
+   if(url.pathname==='/v2/campaigns/42/offers')return respond({result:{offers:[{offerId:'V12-BLUE',status:'PUBLISHED'}]}});
+   assert.equal(url.pathname,'/v1/businesses/123/orders');
+   if(failed)return Promise.resolve({ok:false,status:429});
+   const stamp=new Date(Date.now()+5000).toISOString();
+   const o={campaignId:42,creationDate:stamp,updateDate:stamp,orderId:1,programType:'FBS',status,items:[{offerId:'V12-BLUE',count:2}],delivery:{warehouseId:'W1'}};
+   return respond({orders:[o,{...o,orderId:2,programType:'FBY'},{...o,orderId:3,fake:true},{...o,campaignId:55}]});
+ };
+ const ym=yandex(db,inv,{fetcher,offline:false,seal:()=> 'encrypted',open:()=> 'dummy'});
+ const shop=await ym.save(null,{name:'Shop',campaign:'42',apiKey:'dummy'});
+ await new Promise(r=>setImmediate(r));
+ assert.equal(shop.id,'ym-42');
+ assert.ok(!JSON.stringify(ym.list()).includes('dummy'));
+ assert.equal(ym.data(shop.id).orders.length,2);
+ assert.equal(ym.data(shop.id).offers.length,1);
+ inv.create({sku:'V12',name:'Blue',onHand:7,auto:true,links:[{shopId:shop.id,sku:'V12-BLUE'}]});
+ await ym.sync(shop.id);
+ assert.equal(inv.pending().length,1);
+ assert.equal(inv.pending()[0].sourceCode,'W1');
+ inv.approve({lines:inv.pending()});
+ assert.equal(inv.list()[0].available,5);
+ status='CANCELLED';await ym.sync(shop.id);
+ assert.equal(inv.list()[0].available,7);
+ failed=true;await ym.sync(shop.id);assert.match(ym.list()[0].issue,/限流/);
+ assert.equal(ym.data(shop.id).orders.length,2);
+ await ym.save(shop.id,{enabled:false});assert.equal(ym.list()[0].enabled,false);
+ await assert.rejects(()=>ym.save(shop.id,{campaign:44}));
+});
+test('page token passed unchanged and infinite pages rejected',async()=>{
+ const f=(url)=>respond({orders:[url.searchParams.get('pageToken')],paging:{nextPageToken:url.searchParams.has('pageToken')?null:'b+'}});
+ assert.deepEqual(await pages('key','path','orders',{},f),[null,'b+']);
+ await assert.rejects(()=>pages('key','path','orders',{},()=>respond({orders:[],paging:{nextPageToken:'same'}})),/分页/);
+});
